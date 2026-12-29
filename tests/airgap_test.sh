@@ -38,9 +38,15 @@ step "An app image is pulled through Harbor"
 kubectl run web --image=docker.io/library/nginx:stable-alpine --restart=Never > /dev/null
 wait_for "web is Running" 180 bash -c "[ \"\$(kubectl get pod web -o jsonpath='{.status.phase}')\" = Running ]"
 equals "web pod phase" Running "$(pod_phase web)"
-pulls=$(curl -s -u "admin:$HARBOR_ADMIN_PASSWORD" "http://$harbor/api/v2.0/projects/library/repositories/nginx" \
-  | python3 -c 'import json,sys; print(json.load(sys.stdin).get("pull_count", 0))')
-if [ "$pulls" -ge 1 ]; then ok "Harbor counted $pulls pull(s) of library/nginx"; else bad "Harbor saw no pulls of library/nginx"; fi
+served=$(docker logs nginx 2>&1 | grep -c 'GET /v2/library/nginx/manifests/stable-alpine' || true)
+if [ "$served" -ge 1 ]; then ok "Harbor's access log shows it served the nginx manifest ($served request(s))"
+else bad "Harbor's access log has no request for library/nginx"; fi
+pull_count() {
+  curl -s -u "admin:$HARBOR_ADMIN_PASSWORD" "http://$harbor/api/v2.0/projects/library/repositories/nginx" \
+    | python3 -c 'import json,sys; print(json.load(sys.stdin).get("pull_count", 0))'
+}
+counted() { [ "$(pull_count)" -ge 1 ]; }
+wait_for "Harbor's pull counter for library/nginx went up (it updates in the background)" 120 counted || failures=$((failures + 1))
 
 step "An image that is not in Harbor cannot be pulled"
 kubectl run blocked --image=docker.io/library/redis:alpine --restart=Never > /dev/null

@@ -13,7 +13,8 @@ phase() { kubectl -n velero get "$1" "$2" -o jsonpath='{.status.phase}'; }
 
 step "Storage: local-path provisioner as the default storage class"
 kubectl apply -f "https://raw.githubusercontent.com/rancher/local-path-provisioner/$LOCAL_PATH_VERSION/deploy/local-path-storage.yaml" > /dev/null
-kubectl patch storageclass local-path -p '{"metadata": {"annotations": {"storageclass.kubernetes.io/is-default-class": "true"}}}' > /dev/null
+# Velero file-system backup cannot copy hostPath volumes, the provisioner's default type: use "local" volumes
+kubectl patch storageclass local-path -p '{"metadata": {"annotations": {"storageclass.kubernetes.io/is-default-class": "true", "defaultVolumeType": "local"}}}' > /dev/null
 wait_for "local-path provisioner ready" 180 kubectl -n local-path-storage rollout status deploy/local-path-provisioner --timeout=5s
 
 step "Backup store (S3-compatible) and a bucket for Velero"
@@ -53,7 +54,9 @@ before=$(data_sum)
 while read -r line; do echo "    $line"; done <<< "$before"
 
 step "Back up the orders namespace"
-velero backup create orders-1 --include-namespaces orders --wait > /dev/null
+equals "orders volume type (must be local, not hostPath)" local \
+  "$(kubectl get pv "$(kubectl -n orders get pvc orders-data -o jsonpath='{.spec.volumeName}')" -o jsonpath='{.spec.local.path}' | sed 's/.\+/local/')"
+velero backup create orders-1 --include-namespaces orders --default-volumes-to-fs-backup --wait > /dev/null
 equals "backup phase" Completed "$(phase backup orders-1)"
 equals "volume data backed up" Completed \
   "$(kubectl -n velero get podvolumebackups -l velero.io/backup-name=orders-1 -o jsonpath='{.items[*].status.phase}')"

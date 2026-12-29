@@ -29,6 +29,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: orders-data
   namespace: orders
+  annotations:
+    volumeType: local       # local-path provisioner: a "local" PV (Velero cannot back up hostPath PVs)
 spec:
   accessModes: [ReadWriteOnce]
   resources:

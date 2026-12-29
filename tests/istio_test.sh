@@ -26,7 +26,8 @@ check "shop pods have an Istio sidecar" has_sidecar shop web
 check "legacy pods have no sidecar" bash -c "! kubectl -n legacy get pod -l app=curl -o yaml | grep -q istio-proxy"
 
 step "Before strict mode (Istio's default is permissive)"
-equals "legacy (plain HTTP) -> web" 200 "$(http legacy curl http://web.shop:8080/hostname)"
+plain_ok() { [ "$(http legacy curl http://web.shop:8080/hostname)" = 200 ]; }
+wait_for "legacy (plain HTTP) -> web answers 200" 60 plain_ok || failures=$((failures + 1))
 
 step "Strict mTLS: only sidecar-to-sidecar mutual TLS is accepted"
 kubectl apply -f "$repo/platform/istio/mtls-strict.yaml" > /dev/null
