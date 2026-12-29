@@ -39,9 +39,10 @@ kubectl run web --image=docker.io/library/nginx:stable-alpine --restart=Never > 
 wait_for "web is Running" 180 bash -c "[ \"\$(kubectl get pod web -o jsonpath='{.status.phase}')\" = Running ]"
 equals "web pod phase" Running "$(pod_phase web)"
 # Harbor writes its logs to /var/log/harbor (through its own syslog container), not to docker logs
-served() { grep -qs 'GET /v2/library/nginx/manifests/stable-alpine' /var/log/harbor/proxy.log; }
+# containerd asks the mirror with HEAD or GET .../manifests/<tag or digest>?ns=docker.io
+served() { grep -qsE '"(GET|HEAD) /v2/library/nginx/manifests/' /var/log/harbor/proxy.log; }
 wait_for "Harbor's access log shows it served the nginx manifest" 60 served || failures=$((failures + 1))
-grep -s 'GET /v2/library/nginx/manifests/stable-alpine' /var/log/harbor/proxy.log | tail -n 1 | cut -c1-200 | sed 's/^/    /' || true
+grep -sE '"(GET|HEAD) /v2/library/nginx/manifests/' /var/log/harbor/proxy.log | tail -n 2 | cut -c1-200 | sed 's/^/    /' || true
 pull_count() {
   curl -s -u "admin:$HARBOR_ADMIN_PASSWORD" "http://$harbor/api/v2.0/projects/library/repositories/nginx" \
     | python3 -c 'import json,sys; print(json.load(sys.stdin).get("pull_count", 0))'
