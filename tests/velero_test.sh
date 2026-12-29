@@ -18,11 +18,14 @@ wait_for "local-path provisioner ready" 180 kubectl -n local-path-storage rollou
 
 step "Backup store (S3-compatible) and a bucket for Velero"
 kubectl apply -f "$repo/platform/velero/backup-store.yaml" > /dev/null
-wait_for "MinIO ready" 300 kubectl -n backup-store rollout status deploy/minio --timeout=5s
-kubectl -n backup-store port-forward svc/minio 9000:9000 > /dev/null 2>&1 &
+wait_for "SeaweedFS ready" 300 kubectl -n backup-store rollout status deploy/seaweedfs --timeout=5s
+kubectl -n backup-store port-forward svc/seaweedfs 8333:8333 > /dev/null 2>&1 &
 pf=$!
-sleep 3
-AWS_ACCESS_KEY_ID=$s3_user AWS_SECRET_ACCESS_KEY=$s3_pass aws --endpoint-url http://127.0.0.1:9000 --region us-east-1 s3 mb s3://velero
+make_bucket() {
+  AWS_ACCESS_KEY_ID=$s3_user AWS_SECRET_ACCESS_KEY=$s3_pass AWS_REQUEST_CHECKSUM_CALCULATION=when_required \
+    aws --endpoint-url http://127.0.0.1:8333 --region us-east-1 s3 mb s3://velero
+}
+wait_for "bucket velero created" 120 make_bucket
 kill "$pf"; pf=""
 
 step "Install Velero $VELERO_VERSION with file-system backup (node agent)"
@@ -35,7 +38,7 @@ printf '[default]\naws_access_key_id=%s\naws_secret_access_key=%s\n' "$s3_user" 
 velero install --provider aws --image "velero/velero:$VELERO_VERSION" \
   --plugins "velero/velero-plugin-for-aws:$VELERO_AWS_PLUGIN_VERSION" \
   --bucket velero --secret-file "$creds" \
-  --backup-location-config region=us-east-1,s3ForcePathStyle=true,s3Url=http://minio.backup-store.svc:9000 \
+  --backup-location-config region=us-east-1,s3ForcePathStyle=true,s3Url=http://seaweedfs.backup-store.svc:8333,checksumAlgorithm= \
   --use-volume-snapshots=false --use-node-agent --default-volumes-to-fs-backup --wait > /dev/null
 rm -f "$creds"
 wait_for "backup location Available" 180 bash -c "[ \"\$(kubectl -n velero get backupstoragelocation default -o jsonpath='{.status.phase}')\" = Available ]"
