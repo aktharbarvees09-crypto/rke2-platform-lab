@@ -15,6 +15,28 @@ A Kubernetes platform on **RKE2**: Rancher, Istio strict mTLS, Flux GitOps, Vele
 
 All versions are pinned in [`versions.env`](versions.env): RKE2 v1.36.8, Rancher 2.16.0, Istio 1.32.2, Flux 2.10.2, Velero 1.19.0, Harbor 2.15.5 and cert-manager 1.22.0. RKE2 is one minor version behind the newest, inside the range that both Rancher 2.16 and Istio 1.32 support. Harbor is 2.15.5 because 2.16.0 is tagged but has no offline installer published yet.
 
+## Results from CI
+
+All six jobs pass on the same commit (each on a fresh GitHub Actions machine):
+
+```
+RKE2     OK - RKE2 v1.36.8+rke2r1 is Ready                       node Ready in 26-40s
+Istio    ok: legacy (no sidecar) -> web refused under strict mTLS
+         ok: the caller's identity comes from its mTLS certificate (spiffe://cluster.local/ns/shop/sa/client)
+         ok: intruder is denied on 5 requests in a row; shop/intruder -> web = 403, shop/client -> web = 200
+Flux     ok: Flux recreated web from git; ok: Flux put replicas back to 1, as in git
+Velero   ok: volume data backed up = Completed; ok: data checksums after restore match
+         recovery time (restore started -> app running with its data): 8s
+Air-gap  OK - air-gap bundle (863M), checksums verified; ok: Docker Hub is unreachable from this machine
+         ok: all system pods running (their images came from the bundle)
+         ok: Harbor served the nginx manifest; ok: redis fails to pull (not in Harbor, Docker Hub cut off)
+Rancher  ok: logged in as admin; ok: Rancher shows this RKE2 cluster as active (v1.36.8+rke2r1)
+```
+
+Two lessons the tests caught on the way, now handled in the scripts:
+- **Velero skipped the volume data** at first: file-system backup cannot copy `hostPath` volumes, the local-path provisioner's default. The storage class now creates `local` volumes, and the test checks the PV type.
+- **An Istio policy is not instant for existing connections.** Right after the AuthorizationPolicy was applied, a request on an already-open connection still got 200, because Envoy keeps old connections on the old rules until they drain. The test waits until every request is denied, not just the first one.
+
 ## Layout
 
 ```

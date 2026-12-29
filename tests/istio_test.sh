@@ -44,7 +44,6 @@ kubectl apply -f "$repo/platform/istio/shop-authz.yaml" > /dev/null
 # Connections opened before the policy keep the old rules until Envoy drains them (about 45 seconds),
 # so wait until every request is denied, not just the first one on a new connection.
 denied_every_time() {
-
   for _ in 1 2 3 4 5; do [ "$(http shop intruder http://web:8080/hostname)" = 403 ] || return 1; done
 }
 wait_for "intruder is denied on 5 requests in a row" 150 denied_every_time || failures=$((failures + 1))
