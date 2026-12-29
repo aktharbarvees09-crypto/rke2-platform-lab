@@ -36,6 +36,7 @@ wait_for "Flux recreated web from git" 180 kubectl -n shop rollout status deploy
 step "Drift: someone scales web to 3 replicas by hand"
 kubectl -n shop scale deploy web --replicas=3 > /dev/null
 flux reconcile kustomization shop > /dev/null
-wait_for "Flux put replicas back to 1, as in git" 120 bash -c '[ "$(kubectl -n shop get deploy web -o jsonpath="{.spec.replicas}")" = 1 ]'
+one_replica() { [ "$(kubectl -n shop get deploy web -o jsonpath='{.spec.replicas}')" = 1 ]; }
+wait_for "Flux put replicas back to 1, as in git" 120 one_replica
 
 finish FLUX
