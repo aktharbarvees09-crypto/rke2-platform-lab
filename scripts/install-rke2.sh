@@ -3,24 +3,27 @@
 #   sudo ./scripts/install-rke2.sh                         # online
 #   sudo ./scripts/install-rke2.sh -a /opt/rke2-artifacts  # air-gapped: binaries and images from a folder
 #   sudo ./scripts/install-rke2.sh -r platform/airgap/registries.yaml   # pull images through a private registry
+#   sudo ./scripts/install-rke2.sh -x platform/airgap/config-airgap.yaml  # extra settings added to config.yaml
 # Exit codes: 0 node Ready, 2 failed, 3 usage error.
 set -euo pipefail
 # shellcheck source=scripts/lib.sh
 . "$(dirname "$0")/lib.sh"
 
-artifacts="" registries=""
-while getopts "a:r:h" opt; do
+artifacts="" registries="" extra=""
+while getopts "a:r:x:h" opt; do
   case $opt in
     a) artifacts=$OPTARG ;;
     r) registries=$OPTARG ;;
-    h) sed -n '2,6p' "$0"; exit 0 ;;
-    *) sed -n '2,6p' "$0"; exit 3 ;;
+    x) extra=$OPTARG ;;
+    h) sed -n '2,7p' "$0"; exit 0 ;;
+    *) sed -n '2,7p' "$0"; exit 3 ;;
   esac
 done
 [ "$(id -u)" -eq 0 ] || { echo "UNKNOWN - run as root"; exit 3; }
 
 install -d -m 755 /etc/rancher/rke2
 install -m 600 "$repo/cluster/config.yaml" /etc/rancher/rke2/config.yaml
+if [ -n "$extra" ]; then grep -v "^---" "$extra" >> /etc/rancher/rke2/config.yaml; fi
 if [ -n "$registries" ]; then install -m 600 "$registries" /etc/rancher/rke2/registries.yaml; fi
 
 if [ -n "$artifacts" ]; then

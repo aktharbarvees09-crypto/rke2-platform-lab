@@ -32,7 +32,8 @@ jobs:
           /tmp/kubeconform -strict -summary -ignore-missing-schemas=false \
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-            /tmp/shop.yaml /tmp/legacy.yaml platform/istio/mtls-strict.yaml platform/istio/shop-authz.yaml platform/flux/*.yaml
+            /tmp/shop.yaml /tmp/legacy.yaml platform/istio/mtls-strict.yaml platform/istio/shop-authz.yaml platform/flux/*.yaml \
+            platform/apps/orders/orders.yaml platform/velero/*.yaml
 
   istio:
     name: RKE2 + Istio (strict mTLS, identity-based access)
@@ -66,3 +67,50 @@ jobs:
         run: |
           sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml get pods -A -o wide
           sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml -n flux-system get gitrepositories,kustomizations -o wide
+
+  velero:
+    name: RKE2 + Velero (back up, delete the namespace, restore with data)
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install RKE2
+        run: sudo scripts/install-rke2.sh
+      - name: Velero test
+        run: sudo tests/velero_test.sh
+      - name: Cluster state (on failure)
+        if: failure()
+        run: |
+          sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml get pods -A -o wide
+          sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml -n velero logs deploy/velero --tail=60 || true
+
+  airgap:
+    name: Air-gapped RKE2 install with Harbor (public registries cut off)
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v5
+      - name: Air-gap test (bundle, Harbor, block registries, install RKE2 offline)
+        run: sudo tests/airgap_test.sh
+      - name: Cluster state (on failure)
+        if: failure()
+        run: |
+          sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml get pods -A -o wide || true
+          sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml get events -A --sort-by=.lastTimestamp | tail -n 30 || true
+          sudo journalctl -u rke2-server --no-pager | tail -n 40
+
+  rancher:
+    name: RKE2 + Rancher (install, API login, cluster active)
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install RKE2
+        run: sudo scripts/install-rke2.sh
+      - name: Rancher test
+        run: sudo tests/rancher_test.sh
+      - name: Cluster state (on failure)
+        if: failure()
+        run: |
+          sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml get pods -A -o wide
+          sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml -n cattle-system logs deploy/rancher --tail=60 || true

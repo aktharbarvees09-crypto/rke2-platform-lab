@@ -1,0 +1,8 @@
+---
+# /etc/rancher/rke2/registries.yaml: every docker.io image is pulled from Harbor instead.
+# Harbor's "library" project has the same path as Docker Hub's official images, so
+# docker.io/library/nginx -> harbor.lab.local:8085/library/nginx without any rewrite.
+mirrors:
+  docker.io:
+    endpoint:
+      - "http://harbor.lab.local:8085"

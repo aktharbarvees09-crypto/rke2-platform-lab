@@ -1,0 +1,14 @@
+---
+# Nightly backup of the orders namespace at 02:00, kept for 7 days. File-system backup copies the
+# volume data too (no storage snapshots needed).
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: orders-nightly
+  namespace: velero
+spec:
+  schedule: "0 2 * * *"
+  template:
+    includedNamespaces: [orders]
+    defaultVolumesToFsBackup: true
+    ttl: 168h0m0s

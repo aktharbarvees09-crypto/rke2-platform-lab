@@ -1,0 +1,8 @@
+---
+# Rancher Helm values. CI runs one replica on one node; for HA use 3 replicas on 3 RKE2 servers
+# (cluster/ha/) behind a load balancer, so Rancher survives losing a node.
+hostname: rancher.lab.local
+replicas: 1
+ingress:
+  tls:
+    source: rancher          # Rancher's own CA through cert-manager; use letsEncrypt or your CA in production
