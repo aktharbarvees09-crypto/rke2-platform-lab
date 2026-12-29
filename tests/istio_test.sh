@@ -41,7 +41,13 @@ else bad "no client certificate identity reached web"; fi
 step "Authorization: only the client service account may call web"
 equals "shop/intruder (in the mesh) -> web, before the policy" 200 "$(http shop intruder http://web:8080/hostname)"
 kubectl apply -f "$repo/platform/istio/shop-authz.yaml" > /dev/null
-wait_for "intruder is denied" 60 bash -c "[ \"\$(kubectl -n shop exec deploy/intruder -c intruder -- curl -s -o /dev/null -m 5 -w '%{http_code}' http://web:8080/hostname || true)\" = 403 ]"
+# Connections opened before the policy keep the old rules until Envoy drains them (about 45 seconds),
+# so wait until every request is denied, not just the first one on a new connection.
+denied_every_time() {
+
+  for _ in 1 2 3 4 5; do [ "$(http shop intruder http://web:8080/hostname)" = 403 ] || return 1; done
+}
+wait_for "intruder is denied on 5 requests in a row" 150 denied_every_time || failures=$((failures + 1))
 equals "shop/intruder -> web" 403 "$(http shop intruder http://web:8080/hostname)"
 equals "shop/client -> web" 200 "$(http shop client http://web:8080/hostname)"
 
