@@ -1,0 +1,17 @@
+---
+# Keeps the cluster equal to platform/apps/shop in git: changes made by hand are reverted on the
+# next reconcile, and anything deleted from git is deleted from the cluster (prune).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: shop
+  namespace: flux-system
+spec:
+  interval: 1m
+  sourceRef:
+    kind: GitRepository
+    name: platform
+  path: ./platform/apps/shop
+  prune: true
+  wait: true
+  timeout: 3m

@@ -1,0 +1,10 @@
+---
+# First server of a 3-server HA control plane. Start this one first.
+# rke2.lab.local must point at a load balancer (or kube-vip address) in front of all three servers,
+# forwarding 9345 (RKE2 supervisor) and 6443 (Kubernetes API).
+token: ${RKE2_TOKEN}            # same shared secret on every node; keep it in a vault, not in git
+tls-san:
+  - rke2.lab.local
+write-kubeconfig-mode: "0640"
+etcd-snapshot-schedule-cron: "0 */6 * * *"
+etcd-snapshot-retention: 10

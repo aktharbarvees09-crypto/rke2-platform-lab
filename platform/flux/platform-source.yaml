@@ -1,0 +1,12 @@
+---
+# Flux watches this repository. Anything merged to main under platform/apps/ is applied to the cluster.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: platform
+  namespace: flux-system
+spec:
+  interval: 1m
+  url: https://github.com/aktharbarvees09-crypto/rke2-platform-lab
+  ref:
+    branch: main

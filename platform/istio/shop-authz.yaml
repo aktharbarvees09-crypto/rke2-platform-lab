@@ -1,0 +1,16 @@
+---
+# Zero trust inside the mesh: only the "client" service account may call "web".
+# The identity comes from the mTLS certificate, so it cannot be faked with a header.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: web-allow-client-only
+  namespace: shop
+spec:
+  selector:
+    matchLabels: {app: web}
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/shop/sa/client"]

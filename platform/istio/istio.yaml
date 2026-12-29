@@ -1,0 +1,8 @@
+---
+# Istio control plane only (no ingress gateway): istioctl install -f platform/istio/istio.yaml
+apiVersion: install.istio.io/v1alpha1
+kind: IstioOperator
+spec:
+  profile: minimal
+  meshConfig:
+    accessLogFile: /dev/stdout     # every request through a sidecar is logged

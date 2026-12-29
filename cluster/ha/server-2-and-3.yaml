@@ -1,0 +1,8 @@
+---
+# Second and third servers join through the load balancer. Three servers keep etcd quorum
+# when any one of them is down; two servers would not.
+server: https://rke2.lab.local:9345
+token: ${RKE2_TOKEN}
+tls-san:
+  - rke2.lab.local
+write-kubeconfig-mode: "0640"

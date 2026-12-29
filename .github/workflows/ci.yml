@@ -1,0 +1,68 @@
+---
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint (shell, YAML, Kubernetes schemas)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: shellcheck
+        run: shellcheck -x scripts/*.sh tests/*.sh
+      - name: yamllint
+        run: pipx run yamllint --strict .
+      - name: kubeconform
+        run: |
+          curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar -xz -C /tmp kubeconform
+          kubectl kustomize platform/apps/shop > /tmp/shop.yaml
+          kubectl kustomize platform/apps/legacy > /tmp/legacy.yaml
+          /tmp/kubeconform -strict -summary -ignore-missing-schemas=false \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            /tmp/shop.yaml /tmp/legacy.yaml platform/istio/mtls-strict.yaml platform/istio/shop-authz.yaml platform/flux/*.yaml
+
+  istio:
+    name: RKE2 + Istio (strict mTLS, identity-based access)
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install RKE2
+        run: sudo scripts/install-rke2.sh
+      - name: Istio test
+        run: sudo tests/istio_test.sh
+      - name: Cluster state (on failure)
+        if: failure()
+        run: sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml get pods -A -o wide
+
+  flux:
+    name: RKE2 + Flux (GitOps sync, drift repaired)
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install RKE2
+        run: sudo scripts/install-rke2.sh
+      - name: Flux test
+        env:
+          FLUX_BRANCH: ${{ github.head_ref || github.ref_name }}
+          FLUX_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: sudo --preserve-env=FLUX_BRANCH,FLUX_COMMIT tests/flux_test.sh
+      - name: Cluster state (on failure)
+        if: failure()
+        run: |
+          sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml get pods -A -o wide
+          sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml -n flux-system get gitrepositories,kustomizations -o wide

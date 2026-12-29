@@ -1,0 +1,11 @@
+---
+# /etc/rancher/rke2/config.yaml for a single-server lab node (also what CI uses).
+# For three servers behind a load balancer, see cluster/ha/.
+write-kubeconfig-mode: "0640"
+tls-san:
+  - rke2.lab.local
+node-label:
+  - "lab=rke2-platform"
+# Keep etcd snapshots for recovery: every 6 hours, last 10
+etcd-snapshot-schedule-cron: "0 */6 * * *"
+etcd-snapshot-retention: 10

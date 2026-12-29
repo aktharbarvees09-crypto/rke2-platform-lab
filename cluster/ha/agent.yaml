@@ -1,0 +1,4 @@
+---
+# Worker (agent) node: install with INSTALL_RKE2_TYPE=agent and enable rke2-agent instead of rke2-server.
+server: https://rke2.lab.local:9345
+token: ${RKE2_TOKEN}
