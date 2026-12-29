@@ -47,7 +47,7 @@ kubectl apply -k "$repo/platform/apps/orders" > /dev/null
 wait_for "orders-db ready" 300 kubectl -n orders rollout status deploy/orders-db --timeout=5s
 kubectl -n orders exec deploy/orders-db -- sh -c 'head -c 5000000 /dev/urandom > /data/payments.bin && seq 1 1000 | sed "s/^/order-/" > /data/orders.csv && sync'
 before=$(data_sum)
-echo "$before" | sed 's/^/    /'
+while read -r line; do echo "    $line"; done <<< "$before"
 
 step "Back up the orders namespace"
 velero backup create orders-1 --include-namespaces orders --wait > /dev/null
